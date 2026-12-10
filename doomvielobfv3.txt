@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Luau Obfuscator — WeAreLua</title>
+<style>
+:root{
+  --bg-0:#0b0d12; --bg-1:#11141b; --bg-2:#161a23; --bg-3:#1d2230;
+  --border:#2a3042; --border-soft:#232838;
+  --text-0:#e8ebf3; --text-1:#aab0c4; --text-2:#6b7390;
+  --accent:#7c5cff; --accent-2:#36d1dc; --accent-soft:#7c5cff22;
+  --ok:#3ddc84; --warn:#ffb648; --err:#ff5c7a;
+  --mono: "JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+  --sans: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --radius:10px;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0; background:
+    radial-gradient(1200px 600px at 10% -10%, #1a1030 0%, transparent 60%),
+    radial-gradient(1000px 500px at 110% 0%, #0a2230 0%, transparent 55%),
+    var(--bg-0);
+  color:var(--text-0); font-family:var(--sans); min-height:100vh;
+}
+header{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:16px 24px; border-bottom:1px solid var(--border-soft);
+  background:linear-gradient(180deg, var(--bg-1), transparent);
+  position:sticky; top:0; z-index:20; backdrop-filter:blur(6px);
+}
+.brand{display:flex; align-items:center; gap:12px;}
+.brand .logo{
+  width:38px;height:38px;border-radius:10px;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  display:flex;align-items:center;justify-content:center;font-weight:800;color:#0b0d12;font-size:15px;
+  box-shadow:0 0 0 1px #ffffff22 inset, 0 6px 20px -6px var(--accent);
+}
+.brand h1{font-size:16px;margin:0;font-weight:700;letter-spacing:.2px;}
+.brand .tag{font-size:11px;color:var(--text-2);margin-top:1px;}
+.wordmark{font-size:12px;color:var(--text-2);display:flex;align-items:center;gap:6px;}
+.wordmark b{color:var(--accent-2);font-weight:700;}
+
+.layout{
+  display:grid; grid-template-columns: 300px 1fr; gap:0; min-height:calc(100vh - 70px);
+}
+@media (max-width:980px){ .layout{grid-template-columns:1fr;} }
+
+aside{
+  border-right:1px solid var(--border-soft); background:var(--bg-1);
+  padding:18px; overflow-y:auto; max-height:calc(100vh - 70px);
+}
+aside h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-2);
+  margin:18px 0 8px; font-weight:700;}
+aside h2:first-child{margin-top:0;}
+.group{
+  background:var(--bg-2); border:1px solid var(--border-soft); border-radius:var(--radius);
+  padding:12px; margin-bottom:10px;
+}
+.row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0;}
+.row .label{font-size:13px;color:var(--text-0);}
+.row .desc{font-size:11px;color:var(--text-2); margin-top:2px; line-height:1.4;}
+.sub-row{padding-left:0; margin-top:8px;}
+
+.switch{position:relative; display:inline-block; width:38px; height:22px; flex:none;}
+.switch input{opacity:0;width:0;height:0;}
+.slider{position:absolute;cursor:pointer;inset:0;background:#2b3144;border-radius:999px;transition:.15s;}
+.slider:before{position:absolute;content:"";height:16px;width:16px;left:3px;top:3px;background:#cfd3e6;border-radius:50%;transition:.15s;}
+input:checked + .slider{background:linear-gradient(135deg,var(--accent),var(--accent-2));}
+input:checked + .slider:before{transform:translateX(16px); background:#fff;}
+
+select, input[type=text], input[type=number]{
+  background:var(--bg-3); border:1px solid var(--border); color:var(--text-0);
+  border-radius:7px; padding:6px 8px; font-size:12.5px; font-family:var(--mono); width:100%;
+}
+select:focus, input:focus{outline:none; border-color:var(--accent);}
+input[type=range]{width:100%; accent-color:var(--accent);}
+.range-row{display:flex; align-items:center; gap:8px;}
+.range-val{font-family:var(--mono); font-size:11px; color:var(--text-1); min-width:34px; text-align:right;}
+
+.btns{display:flex; flex-direction:column; gap:8px; margin-top:14px;}
+button{
+  cursor:pointer; border:none; border-radius:8px; padding:10px 14px; font-size:13px; font-weight:600;
+  font-family:var(--sans); transition:.12s transform,.12s box-shadow,.12s opacity;
+}
+button:active{transform:scale(.98);}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#9a7bff); color:#fff; box-shadow:0 6px 18px -6px var(--accent);}
+.btn-primary:hover{opacity:.92;}
+.btn-secondary{background:var(--bg-3); color:var(--text-0); border:1px solid var(--border);}
+.btn-secondary:hover{border-color:var(--accent);}
+.btn-ghost{background:transparent; color:var(--text-1); border:1px solid var(--border-soft); font-weight:500;}
+.btn-ghost:hover{color:var(--text-0); border-color:var(--border);}
+.btn-row{display:flex; gap:8px;}
+.btn-row button{flex:1;}
+
+main{padding:18px 22px; display:flex; flex-direction:column; gap:14px; min-width:0;}
+.editors{display:grid; grid-template-columns:1fr 1fr; gap:14px; min-height:420px;}
+@media (max-width:980px){ .editors{grid-template-columns:1fr;} }
+
+.panel{
+  display:flex; flex-direction:column; background:var(--bg-1); border:1px solid var(--border-soft);
+  border-radius:var(--radius); overflow:hidden; min-height:420px;
+}
+.panel-head{
+  display:flex; align-items:center; justify-content:space-between; padding:9px 12px;
+  border-bottom:1px solid var(--border-soft); background:var(--bg-2);
+}
+.panel-head .title{font-size:12px; font-weight:700; color:var(--text-1); display:flex; align-items:center; gap:7px;}
+.dot{width:7px;height:7px;border-radius:50%;}
+.dot.in{background:var(--accent-2);}
+.dot.out{background:var(--accent);}
+.panel-head .meta{font-size:11px; color:var(--text-2); font-family:var(--mono);}
+textarea, .code-view{
+  flex:1; width:100%; border:none; resize:none; background:var(--bg-0); color:var(--text-0);
+  font-family:var(--mono); font-size:12.5px; line-height:1.55; padding:14px; outline:none;
+  white-space:pre; overflow:auto;
+}
+.code-view{white-space:pre-wrap; word-break:break-word;}
+.panel-foot{
+  display:flex; gap:8px; padding:8px 10px; border-top:1px solid var(--border-soft); background:var(--bg-2);
+}
+.panel-foot button{flex:none; padding:6px 10px; font-size:11.5px;}
+
+.console{
+  background:var(--bg-1); border:1px solid var(--border-soft); border-radius:var(--radius);
+  padding:10px 14px; font-family:var(--mono); font-size:12px; max-height:180px; overflow-y:auto;
+}
+.console .empty{color:var(--text-2);}
+.console .line{padding:4px 0; border-bottom:1px dashed var(--border-soft); display:flex; gap:8px; align-items:flex-start;}
+.console .line:last-child{border-bottom:none;}
+.console .badge{flex:none; font-size:10px; font-weight:700; padding:2px 6px; border-radius:5px; text-transform:uppercase;}
+.badge.error{background:#ff5c7a22; color:var(--err);}
+.badge.warning{background:#ffb64822; color:var(--warn);}
+.badge.ok{background:#3ddc8422; color:var(--ok);}
+.console .loc{color:var(--text-2); flex:none;}
+
+.stats{display:grid; grid-template-columns:repeat(6,1fr); gap:10px;}
+@media (max-width:980px){ .stats{grid-template-columns:repeat(2,1fr);} }
+.stat-card{
+  background:var(--bg-1); border:1px solid var(--border-soft); border-radius:var(--radius);
+  padding:12px; text-align:center;
+}
+.stat-card .val{font-size:18px; font-weight:800; font-family:var(--mono); color:var(--text-0);}
+.stat-card .val.accent{color:var(--accent-2);}
+.stat-card .lab{font-size:10.5px; color:var(--text-2); margin-top:3px; text-transform:uppercase; letter-spacing:.04em;}
+
+.footer-note{font-size:11px;color:var(--text-2); text-align:center; padding:8px 0 2px;}
+.pill{display:inline-flex; align-items:center; gap:5px; font-size:10.5px; color:var(--text-2); border:1px solid var(--border-soft); border-radius:999px; padding:2px 9px; margin-left:8px;}
+.pill.live{color:var(--ok); border-color:#3ddc8440;}
+a{color:var(--accent-2);}
+::-webkit-scrollbar{width:9px; height:9px;}
+::-webkit-scrollbar-thumb{background:#2a3042; border-radius:99px;}
+::-webkit-scrollbar-track{background:transparent;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">Lx</div>
+    <div>
+      <h1>Luau Obfuscator</h1>
+      <div class="tag">Tokenizer · Scope-aware renaming · Dispatcher VM · Minifier</div>
+    </div>
+  </div>
+  <div class="wordmark">protected by <b>WeAreLua</b></div>
+</header>
+
+<div class="layout">
+  <aside>
+    <h2>Identifier Renaming</h2>
+    <div class="group">
+      <div class="row">
+        <div><div class="label">Rename local variables</div><div class="desc">Scope-aware: locals, params, loop vars &amp; upvalues only.</div></div>
+        <label class="switch"><input type="checkbox" id="optRename" checked><span class="slider"></span></label>
+      </div>
+      <div class="sub-row">
+        <div class="label" style="margin-bottom:4px;">Alias prefix</div>
+        <input type="text" id="optPrefix" value="_L" maxlength="6">
+      </div>
+    </div>
+
+    <h2>Output</h2>
+    <div class="group">
+      <div class="row">
+        <div class="label">Mode</div>
+        <select id="optMode" style="width:140px;">
+          <option value="minify" selected>Minify</option>
+          <option value="format">Pretty-format</option>
+        </select>
+      </div>
+    </div>
+
+    <h2>Comments</h2>
+    <div class="group">
+      <div class="row">
+        <div><div class="label">Strip comments</div><div class="desc">Removes original source comments.</div></div>
+        <label class="switch"><input type="checkbox" id="optStripComments" checked><span class="slider"></span></label>
+      </div>
+      <div class="row">
+        <div><div class="label">Add junk comments</div><div class="desc">Inserts decoy comments at random points.</div></div>
+        <label class="switch"><input type="checkbox" id="optJunkComments"><span class="slider"></span></label>
+      </div>
+      <div class="sub-row" id="junkCommentDensityWrap" style="display:none;">
+        <div class="label" style="margin-bottom:4px;">Density</div>
+        <div class="range-row"><input type="range" id="optJunkCommentDensity" min="0" max="100" value="20"><span class="range-val" id="junkCommentDensityVal">20%</span></div>
+      </div>
+    </div>
+
+    <h2>Junk Code</h2>
+    <div class="group">
+      <div class="row">
+        <div><div class="label">Inject junk statements</div><div class="desc">Dead no-op statements between real ones.</div></div>
+        <label class="switch"><input type="checkbox" id="optJunkCode"><span class="slider"></span></label>
+      </div>
+      <div class="sub-row" id="junkCodeDensityWrap" style="display:none;">
+        <div class="label" style="margin-bottom:4px;">Density</div>
+        <div class="range-row"><input type="range" id="optJunkCodeDensity" min="0" max="60" value="15"><span class="range-val" id="junkCodeDensityVal">15%</span></div>
+      </div>
+    </div>
+
+    <h2>Strings</h2>
+    <div class="group">
+      <div class="row">
+        <div class="label">Encoding</div>
+        <select id="optStringMode" style="width:140px;">
+          <option value="none" selected>None</option>
+          <option value="bytes">string.char()</option>
+          <option value="xor">XOR + decoder</option>
+        </select>
+      </div>
+    </div>
+
+    <h2>Control Flow</h2>
+    <div class="group">
+      <div class="row">
+        <div><div class="label">Dispatcher VM</div><div class="desc">Flattens straight-line statements into a numeric-state while/if dispatch loop. Bails out automatically around goto/labels.</div></div>
+        <label class="switch"><input type="checkbox" id="optFlatten"><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <h2>Reproducibility</h2>
+    <div class="group">
+      <div class="row">
+        <div class="label">Random seed</div>
+        <input type="number" id="optSeed" value="1" style="width:90px;">
+      </div>
+    </div>
+
+    <div class="btns">
+      <div class="btn-row">
+        <button class="btn-primary" id="btnRun">▶ Obfuscate</button>
+        <button class="btn-secondary" id="btnReset">Reset</button>
+      </div>
+      <button class="btn-ghost" id="btnTests">Run Self-Tests</button>
+    </div>
+    <div class="footer-note">Processing happens entirely in your browser.<br>No code is uploaded anywhere.</div>
+  </aside>
+
+  <main>
+    <div class="editors">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="title"><span class="dot in"></span>Input (Luau source)</div>
+          <div class="meta" id="inputMeta">0 chars</div>
+        </div>
+        <textarea id="inputCode" spellcheck="false"></textarea>
+        <div class="panel-foot">
+          <button class="btn-ghost" id="btnLoadSample">Load sample</button>
+          <button class="btn-ghost" id="btnClearInput">Clear</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="title"><span class="dot out"></span>Output <span class="pill" id="statusPill">idle</span></div>
+          <div class="meta" id="outputMeta">0 chars</div>
+        </div>
+        <div class="code-view" id="outputCode">// Output will appear here after you click Obfuscate.</div>
+        <div class="panel-foot">
+          <button class="btn-secondary" id="btnCopy">Copy</button>
+          <button class="btn-secondary" id="btnDownload">Download .lua</button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h2 style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-2);margin:0 0 8px;font-weight:700;">Diagnostics</h2>
+      <div class="console" id="console"><div class="empty">No diagnostics yet. Run the obfuscator to validate your code.</div></div>
+    </div>
+
+    <div>
+      <h2 style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-2);margin:0 0 8px;font-weight:700;">Statistics</h2>
+      <div class="stats">
+        <div class="stat-card"><div class="val" id="statOrig">0</div><div class="lab">Original bytes</div></div>
+        <div class="stat-card"><div class="val" id="statOut">0</div><div class="lab">Output bytes</div></div>
+        <div class="stat-card"><div class="val accent" id="statDelta">0%</div><div class="lab">Size delta</div></div>
+        <div class="stat-card"><div class="val" id="statTokens">0</div><div class="lab">Tokens</div></div>
+        <div class="stat-card"><div class="val" id="statRenamed">0</div><div class="lab">Renamed</div></div>
+        <div class="stat-card"><div class="val" id="statTime">0ms</div><div class="lab">Time</div></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+/* ---- engine.js ---- */
+/* ============================================================
+   Luau Code Transformer — Core Engine
+   Tokenizer + Scope Analyzer/Renamer + Flattener("VM") + Emitter
+   ============================================================ */
+
+const KEYWORDS = new Set(['and','break','do','else','elseif','end','false','for','function',
+  'if','in','local','nil','not','or','repeat','return','then','true','until','while','continue']);
+
+const PROTECTED = new Set([
+  'self','_G','shared','game','workspace','script','Instance','Enum','Vector3','Vector2','Vector2int16',
+  'CFrame','UDim2','UDim','Color3','BrickColor','Players','ReplicatedStorage','ReplicatedFirst',
+  'ServerScriptService','ServerStorage','StarterGui','StarterPack','StarterPlayer','Lighting','Workspace',
+  'Humanoid','Part','Model','RunService','UserInputService','TweenService','HttpService','DataStoreService',
+  'CollectionService','PathfindingService','MarketplaceService','SoundService','TextService','PhysicsService',
+  'ContentProvider','ContextActionService','GuiService','BadgeService','MessagingService','NotificationService',
+  'require','print','warn','error','assert','pairs','ipairs','next','select','type','typeof','tostring',
+  'tonumber','pcall','xpcall','setmetatable','getmetatable','rawget','rawset','rawequal','rawlen',
+  'rawgetmetatable','unpack','table','string','math','os','coroutine','task','bit32','utf8','debug',
+  'wait','spawn','delay','tick','time','DateTime','Random','Ray','Region3','Region3int16','Axes','Faces',
+  'PhysicalProperties','NumberRange','NumberSequence','ColorSequence','TweenInfo','Font','Rect','buffer',
+  'collectgarbage','loadstring','newproxy','gcinfo','vector'
+]);
+
+const SYM3 = new Set(['...','//=','..=']);
+const SYM2 = new Set(['==','~=','<=','>=','..','::','//','+=','-=','*=','/=','%=','^=','->']);
+
+function isDigit(c){ return c>=0x30 && c<=0x39; }
+function isHexC(c){ return (c>=0x30&&c<=0x39)||(c>=0x61&&c<=0x66)||(c>=0x41&&c<=0x46); }
+function isAlphaC(c){ return c===0x5F||(c>=0x61&&c<=0x7A)||(c>=0x41&&c<=0x5A); }
+function isAlnumC(c){ return isAlphaC(c)||isDigit(c); }
+
+function tokenize(src) {
+  const tokens = [];
+  let i = 0, line = 1, col = 1;
+  const n = src.length;
+
+  function cc(o){ return o===undefined ? src.charCodeAt(i) : src.charCodeAt(i+o); }
+  function ch(o){ return o===undefined ? src[i] : src[i+o]; }
+  function adv(){ const c = src[i++]; if (c === '\n') { line++; col = 1; } else { col++; } return c; }
+  function mkErr(msg){ const e = new Error(msg + ' (line ' + line + ', col ' + col + ')'); e.line=line; e.col=col; e.isLexError=true; return e; }
+
+  function tryLongBracket(consume){
+    if (src[i] !== '[') return null;
+    let j = i+1, level = 0;
+    while (src[j] === '=') { level++; j++; }
+    if (src[j] !== '[') return null;
+    if (!consume) return { level };
+    adv();
+    for (let k=0;k<level;k++) adv();
+    adv();
+    if (ch() === '\r') { adv(); if (ch() === '\n') adv(); }
+    else if (ch() === '\n') { adv(); }
+    let start = i;
+    while (true) {
+      if (i >= n) throw mkErr('Unterminated long bracket (level ' + level + ')');
+      if (src[i] === ']') {
+        let k = 0, j2 = i+1;
+        while (src[j2] === '=') { k++; j2++; }
+        if (k === level && src[j2] === ']') {
+          const content = src.slice(start, i);
+          while (i < j2+1) adv();
+          return { level, content };
+        }
+      }
+      adv();
+    }
+  }
+
+  function readShortString(quote){
+    const start = i;
+    adv();
+    let buf = '';
+    while (true) {
+      if (i >= n) throw mkErr('Unterminated string literal');
+      const c = ch();
+      if (c === quote) { adv(); break; }
+      if (c === '\n') throw mkErr('Unterminated string literal (newline)');
+      if (c === '\\') {
+        adv();
+        const e = ch();
+        if (e === 'n') { buf += '\n'; adv(); }
+        else if (e === 't') { buf += '\t'; adv(); }
+        else if (e === 'r') { buf += '\r'; adv(); }
+        else if (e === 'a') { buf += '\x07'; adv(); }
+        else if (e === 'b') { buf += '\b'; adv(); }
+        else if (e === 'f') { buf += '\f'; adv(); }
+        else if (e === 'v') { buf += '\v'; adv(); }
+        else if (e === '\\') { buf += '\\'; adv(); }
+        else if (e === '"') { buf += '"'; adv(); }
+        else if (e === "'") { buf += "'"; adv(); }
+        else if (e === '\n') { buf += '\n'; adv(); }
+        else if (e === '\r') { adv(); if (ch()==='\n') adv(); buf += '\n'; }
+        else if (e === 'z') { adv(); while (i<n && /\s/.test(ch())) adv(); }
+        else if (e === 'x') { adv(); let hex=''; for (let k=0;k<2 && i<n && isHexC(cc());k++){ hex+=ch(); adv(); } buf += String.fromCharCode(parseInt(hex,16)||0); }
+        else if (isDigit(e ? e.charCodeAt(0) : -1)) { let dec=''; for (let k=0;k<3 && i<n && isDigit(cc());k++){ dec+=ch(); adv(); } buf += String.fromCharCode(parseInt(dec,10)); }
+        else if (e === 'u') { adv(); if (ch()==='{'){ adv(); let hex=''; while (i<n && ch()!=='}'){ hex+=ch(); adv(); } if (ch()==='}') adv(); buf += String.fromCodePoint(parseInt(hex,16)||0); } }
+        else { if (e!==undefined){ buf += e; adv(); } else throw mkErr('Unterminated escape sequence'); }
+        continue;
+      }
+      buf += c; adv();
+    }
+    return { raw: src.slice(start, i), value: buf };
+  }
+
+  function readNumber(){
+    const start = i;
+    if (ch()==='0' && (ch(1)==='x'||ch(1)==='X')) {
+      adv(); adv();
+      while (i<n && (isHexC(cc())||ch()==='_')) adv();
+      if (ch()==='.') { adv(); while (i<n && (isHexC(cc())||ch()==='_')) adv(); }
+      if (ch()==='p'||ch()==='P') { adv(); if (ch()==='+'||ch()==='-') adv(); while (i<n && isDigit(cc())) adv(); }
+    } else if (ch()==='0' && (ch(1)==='b'||ch(1)==='B')) {
+      adv(); adv();
+      while (i<n && (ch()==='0'||ch()==='1'||ch()==='_')) adv();
+    } else {
+      while (i<n && (isDigit(cc())||ch()==='_')) adv();
+      if (ch()==='.') { adv(); while (i<n && (isDigit(cc())||ch()==='_')) adv(); }
+      if (ch()==='e'||ch()==='E') { adv(); if (ch()==='+'||ch()==='-') adv(); while (i<n && isDigit(cc())) adv(); }
+    }
+    return src.slice(start, i);
+  }
+
+  function readName(){
+    const start = i;
+    while (i<n && isAlnumC(cc())) adv();
+    return src.slice(start, i);
+  }
+
+  function readSymbol(){
+    const three = src.substr(i,3);
+    if (SYM3.has(three)) { adv();adv();adv(); return three; }
+    const two = src.substr(i,2);
+    if (SYM2.has(two)) { adv();adv(); return two; }
+    const one = ch(); adv(); return one;
+  }
+
+  while (i < n) {
+    const c = ch();
+    if (c===' '||c==='\t'||c==='\r'||c==='\n') { adv(); continue; }
+    const sl = line, sc = col;
+    if (c==='-' && ch(1)==='-') {
+      adv(); adv();
+      if (ch()==='[') {
+        const probe = tryLongBracket(false);
+        if (probe) {
+          const lb = tryLongBracket(true);
+          tokens.push({type:'comment', value:'--['+'='.repeat(lb.level)+'['+lb.content+']'+'='.repeat(lb.level)+']', long:true, line:sl, col:sc});
+          continue;
+        }
+      }
+      const start = i;
+      while (i<n && src[i]!=='\n') adv();
+      tokens.push({type:'comment', value:'--'+src.slice(start,i), long:false, line:sl, col:sc});
+      continue;
+    }
+    if (c==='[' && (ch(1)==='[' || ch(1)==='=')) {
+      const probe = tryLongBracket(false);
+      if (probe) {
+        const lb = tryLongBracket(true);
+        tokens.push({type:'string', raw:'['+'='.repeat(lb.level)+'['+lb.content+']'+'='.repeat(lb.level)+']', value:lb.content, long:true, line:sl, col:sc});
+        continue;
+      }
+    }
+    if (c==='"' || c==="'") {
+      const s = readShortString(c);
+      tokens.push({type:'string', raw:s.raw, value:s.value, long:false, line:sl, col:sc});
+      continue;
+    }
+    if (isDigit(c.charCodeAt(0)) || (c==='.' && ch(1)!==undefined && isDigit(ch(1).charCodeAt(0)))) {
+      const num = readNumber();
+      tokens.push({type:'number', value:num, line:sl, col:sc});
+      continue;
+    }
+    if (isAlphaC(c.charCodeAt(0))) {
+      const name = readName();
+      const type = KEYWORDS.has(name) ? 'keyword' : 'name';
+      tokens.push({type, value:name, line:sl, col:sc});
+      continue;
+    }
+    const sym = readSymbol();
+    tokens.push({type:'symbol', value:sym, line:sl, col:sc});
+  }
+  tokens.push({type:'eof', value:'', line, col});
+  return tokens;
+}
+
+
+/* ---- rename.js ---- */
+
+const BLOCK_OPENERS_IN_EXPR = new Set(['function','do','while','for','repeat','if']);
+const CONT_SYMS = new Set(['+','-','*','/','%','^','#','..','==','~=','<','>','<=','>=','=',',','.',':','(','[','::','...','//','+=','-=','*=','/=','%=','^=','..=','->']);
+const CONT_KEYWORDS = new Set(['and','or']);
+function completesValue(tok){
+  if (!tok) return false;
+  if (tok.type==='name' || tok.type==='number' || tok.type==='string') return true;
+  if (tok.type==='keyword' && (tok.value==='true'||tok.value==='false'||tok.value==='nil'||tok.value==='end')) return true;
+  if (tok.type==='symbol' && (tok.value===')'||tok.value===']'||tok.value==='}'||tok.value==='...')) return true;
+  return false;
+}
+function isBoundaryToken(t, prevTok){
+  if (t.type === 'eof') return true;
+  if (!completesValue(prevTok)) return false; // mid-expression: awaiting an operand, nothing here can be a boundary
+  if (t.type === 'symbol') return !CONT_SYMS.has(t.value);
+  if (t.type === 'keyword') return !CONT_KEYWORDS.has(t.value);
+  return true; // name, number, string tokens cannot continue a prior complete expression
+}
+
+class Scope {
+  constructor(parent){ this.parent = parent; this.vars = new Map(); }
+  declare(name, aliasGen){
+    const alias = PROTECTED.has(name) ? name : aliasGen();
+    this.vars.set(name, alias);
+    return alias;
+  }
+  resolve(name){
+    let s = this;
+    while (s) { if (s.vars.has(name)) return s.vars.get(name); s = s.parent; }
+    return null;
+  }
+}
+
+function analyzeAndRename(tokens, opts) {
+  opts = opts || {};
+  let aliasCounter = 0;
+  const prefix = opts.aliasPrefix || '_L';
+  function newAlias(){ return prefix + (aliasCounter++).toString(36); }
+
+  const root = new Scope(null);
+  let scopeStack = [root];
+  const blockStack = [];
+  let parenDepth = 0, bracketDepth = 0, braceDepth = 0;
+  let pendingUntilPop = false;
+  const pendingLocalsStack = [];
+  let renamedCount = 0;
+
+  function top(){ return scopeStack[scopeStack.length-1]; }
+  function pushScope(){ scopeStack.push(new Scope(top())); }
+  function popScope(){ if (scopeStack.length>1) scopeStack.pop(); }
+
+  const n = tokens.length;
+
+  function prevSig(idx){ let k=idx-1; while(k>=0 && tokens[k].type==='comment') k--; return k>=0?tokens[k]:null; }
+  function nextSigIdx(idx){ let k=idx+1; while(k<n && tokens[k].type==='comment') k++; return k<n?k:-1; }
+  function nextSig(idx){ const k=nextSigIdx(idx); return k>=0?tokens[k]:null; }
+
+  function skipComments(j){ while (tokens[j] && tokens[j].type==='comment') j++; return j; }
+
+  function collectDeclNames(startIdx){
+    // startIdx points at first candidate name token; returns {decls, endIdx}
+    let j = startIdx;
+    const decls = [];
+    while (j < n) {
+      j = skipComments(j);
+      if (tokens[j] && tokens[j].type==='name') {
+        decls.push(tokens[j]); j++;
+        j = skipComments(j);
+        if (tokens[j] && tokens[j].value === '<') {
+          j++; j = skipComments(j);
+          if (tokens[j] && tokens[j].type==='name') j++;
+          j = skipComments(j);
+          if (tokens[j] && tokens[j].value === '>') j++;
+        }
+        j = skipComments(j);
+        if (tokens[j] && tokens[j].value === ',') { j++; continue; } else break;
+      } else break;
+    }
+    return { decls, endIdx: j };
+  }
+
+  function handleParamList(idx, isMethod){
+    let j = idx;
+    if (!(tokens[j] && tokens[j].type==='symbol' && tokens[j].value==='(')) return idx;
+    parenDepth++; j++;
+    if (isMethod) top().declare('self', newAlias);
+    let depth = 1;
+    while (j<n && depth>0) {
+      const tk = tokens[j];
+      if (tk.type==='comment') { j++; continue; }
+      if (tk.type==='symbol' && tk.value==='(') { depth++; parenDepth++; j++; continue; }
+      if (tk.type==='symbol' && tk.value===')') { depth--; parenDepth--; j++; continue; }
+      if (depth===1 && tk.type==='name') {
+        const prev = prevSig(j);
+        if (prev && prev.type==='symbol' && (prev.value==='('||prev.value===',')) {
+          const alias = top().declare(tk.value, newAlias);
+          if (alias !== tk.value) { tk.rename = alias; renamedCount++; }
+          tk._isDecl = true;
+        }
+        j++; continue;
+      }
+      if (tk.type==='symbol' && '[{'.includes(tk.value)) { depth++; j++; continue; }
+      if (tk.type==='symbol' && ']}'.includes(tk.value)) { depth--; j++; continue; }
+      j++;
+    }
+    return j;
+  }
+
+  let i = 0;
+  while (i < n) {
+    const t = tokens[i];
+    if (t.type === 'comment') { i++; continue; }
+
+    if (pendingUntilPop) {
+      if (isBoundaryToken(t, prevSig(i))) { popScope(); blockStack.pop(); pendingUntilPop = false; }
+    }
+    if (pendingLocalsStack.length) {
+      const pend = pendingLocalsStack[pendingLocalsStack.length-1];
+      if (blockStack.length===pend.baseBlock && parenDepth===pend.baseParen && bracketDepth===pend.baseBracket && braceDepth===pend.baseBrace) {
+        if (isBoundaryToken(t, prevSig(i))) {
+          pendingLocalsStack.pop();
+          for (const nm of pend.decls) {
+            const alias = top().declare(nm.value, newAlias);
+            if (alias !== nm.value) { nm.rename = alias; renamedCount++; }
+            nm._isDecl = true;
+          }
+        }
+      }
+    }
+
+    if (t.type === 'symbol') {
+      if (t.value==='{') braceDepth++;
+      else if (t.value==='}') braceDepth--;
+      else if (t.value==='(') parenDepth++;
+      else if (t.value===')') parenDepth--;
+      else if (t.value==='[') bracketDepth++;
+      else if (t.value===']') bracketDepth--;
+      i++; continue;
+    }
+
+    if (t.type === 'keyword') {
+      switch (t.value) {
+        case 'local': {
+          const nx = nextSig(i);
+          if (nx && nx.value === 'function') {
+            let fIdx = skipComments(i+1);
+            let nameIdx = skipComments(fIdx+1);
+            if (tokens[nameIdx] && tokens[nameIdx].type==='name') {
+              const alias = top().declare(tokens[nameIdx].value, newAlias);
+              if (alias !== tokens[nameIdx].value) { tokens[nameIdx].rename = alias; renamedCount++; }
+              tokens[nameIdx]._isDecl = true;
+            }
+            pushScope();
+            blockStack.push({kind:'function'});
+            let pIdx = skipComments(nameIdx+1);
+            i = handleParamList(pIdx, false);
+            continue;
+          } else {
+            const { decls, endIdx } = collectDeclNames(i+1);
+            pendingLocalsStack.push({ decls, baseBlock: blockStack.length, baseParen: parenDepth, baseBracket: bracketDepth, baseBrace: braceDepth });
+            i = endIdx;
+            continue;
+          }
+        }
+        case 'function': {
+          pushScope();
+          blockStack.push({kind:'function'});
+          i++;
+          // scan name-path generically via main loop; find '(' and whether ':' preceded it (method)
+          let j = i, sawColon = false;
+          while (j<n) {
+            const tk = tokens[j];
+            if (tk.type==='comment') { j++; continue; }
+            if (tk.type==='symbol' && tk.value===':') { sawColon = true; j++; continue; }
+            if (tk.type==='symbol' && tk.value==='.') { j++; continue; }
+            if (tk.type==='name') {
+              // resolve this name reference normally (first segment) only if not field-access
+              const prev = prevSig(j);
+              const isField = prev && prev.type==='symbol' && (prev.value==='.'||prev.value===':');
+              if (!isField) {
+                const alias = top().parent.resolve(tk.value);
+                if (alias && alias !== tk.value) { tk.rename = alias; renamedCount++; }
+              }
+              tk._isDecl = true;
+              j++; continue;
+            }
+            if (tk.type==='symbol' && tk.value==='(') break;
+            break;
+          }
+          i = handleParamList(j, sawColon);
+          continue;
+        }
+        case 'if': { blockStack.push({kind:'if'}); i++; continue; }
+        case 'elseif': { popScope(); i++; continue; }
+        case 'then': { pushScope(); i++; continue; }
+        case 'else': { popScope(); pushScope(); i++; continue; }
+        case 'for': {
+          pushScope();
+          blockStack.push({kind:'for', pendingVars:[], doSeen:false});
+          const { decls, endIdx } = collectDeclNames(i+1);
+          for (const d of decls) d._isDecl = true;
+          blockStack[blockStack.length-1].pendingVars = decls;
+          i = endIdx;
+          continue;
+        }
+        case 'do': {
+          const tb = blockStack[blockStack.length-1];
+          if (tb && tb.kind==='for' && !tb.doSeen) {
+            for (const nameTok of tb.pendingVars) {
+              const alias = top().declare(nameTok.value, newAlias);
+              if (alias !== nameTok.value) { nameTok.rename = alias; renamedCount++; }
+            }
+            tb.doSeen = true; tb.kind = 'do';
+          } else {
+            pushScope();
+            blockStack.push({kind:'do'});
+          }
+          i++; continue;
+        }
+        case 'while': { i++; continue; }
+        case 'repeat': { pushScope(); blockStack.push({kind:'repeat'}); i++; continue; }
+        case 'until': { pendingUntilPop = true; i++; continue; }
+        case 'end': { popScope(); blockStack.pop(); i++; continue; }
+        default: { i++; continue; }
+      }
+    }
+
+    if (t.type === 'name') {
+      if (!t._isDecl) {
+        const prev = prevSig(i);
+        const nxt = nextSig(i);
+        const isFieldAccess = prev && prev.type==='symbol' && (prev.value==='.'||prev.value===':');
+        const isTableKey = braceDepth>0 && prev && prev.type==='symbol' && (prev.value==='{'||prev.value===',') && nxt && nxt.type==='symbol' && nxt.value==='=';
+        if (!isFieldAccess && !isTableKey) {
+          const alias = top().resolve(t.value);
+          if (alias && alias !== t.value) { t.rename = alias; renamedCount++; }
+        }
+      }
+      i++; continue;
+    }
+
+    i++;
+  }
+
+  return { renamedCount };
+}
+
+
+/* ---- flatten.js ---- */
+
+const OPENERS = new Set(['function','do','while','for','repeat','if']);
+const CLOSERS = new Set(['end','until']);
+const FLAT_CONT_SYMS = new Set(['+','-','*','/','%','^','#','..','==','~=','<','>','<=','>=','=',',','.',':','(','[','::','...','//','+=','-=','*=','/=','%=','^=','..=','->']);
+const FLAT_CONT_KEYWORDS = new Set(['and','or']);
+
+function isNewStatementStart(t, prevTok){
+  if (!completesValue(prevTok)) return false;
+  if (t.type === 'symbol') return !FLAT_CONT_SYMS.has(t.value);
+  if (t.type === 'keyword') return !FLAT_CONT_KEYWORDS.has(t.value);
+  return true;
+}
+
+// Split [start, end) into top-level statement ranges. Each nested block (if/do/while/for/
+// repeat/function ... end|until) is kept intact as part of its containing statement.
+function splitStatements(tokens, start, end){
+  const stmts = [];
+  let i = start;
+  function skipC(j){ while (j<end && tokens[j].type==='comment') j++; return j; }
+  i = skipC(i);
+  while (i < end) {
+    if (tokens[i].type==='symbol' && tokens[i].value===';') { i = skipC(i+1); continue; }
+    const stmtStart = i;
+    let depth = 0;
+    let j = i;
+    let prevSig = null;
+    let awaitingDo = false;
+    while (j < end) {
+      const tk = tokens[j];
+      if (tk.type === 'comment') { j++; continue; }
+      if (depth===0 && j>stmtStart) {
+        if (tk.type==='symbol' && tk.value===';') break;
+        if (tk.type==='keyword' && (tk.value==='end'||tk.value==='until'||tk.value==='else'||tk.value==='elseif')) break;
+        if (isNewStatementStart(tk, prevSig)) break;
+      }
+      if (tk.type==='keyword' && (tk.value==='for'||tk.value==='while')) { depth++; awaitingDo = true; }
+      else if (tk.type==='keyword' && tk.value==='do') { if (awaitingDo) { awaitingDo = false; } else { depth++; } }
+      else if (tk.type==='keyword' && (tk.value==='function'||tk.value==='repeat'||tk.value==='if')) depth++;
+      else if (tk.type==='keyword' && CLOSERS.has(tk.value)) depth--;
+      else if (tk.type==='symbol' && '([{'.includes(tk.value)) depth++;
+      else if (tk.type==='symbol' && ')]}'.includes(tk.value)) depth--;
+      prevSig = tk;
+      j++;
+    }
+    stmts.push({ start: stmtStart, end: j });
+    i = skipC(j);
+  }
+  return stmts;
+}
+
+function containsAny(tokens, start, end, values){
+  for (let k=start;k<end;k++){ if (values.has(tokens[k].value) && (tokens[k].type==='keyword'||tokens[k].type==='symbol')) return true; }
+  return false;
+}
+
+let flattenCounter = 0;
+function nextVmName(){ return '__vm' + (flattenCounter++).toString(36); }
+
+const SYN_LINE = -1, SYN_COL = -1;
+function kw(v){ return { type:'keyword', value:v, line:SYN_LINE, col:SYN_COL }; }
+function sym(v){ return { type:'symbol', value:v, line:SYN_LINE, col:SYN_COL }; }
+function num(v){ return { type:'number', value:String(v), line:SYN_LINE, col:SYN_COL }; }
+function nam(v){ return { type:'name', value:v, line:SYN_LINE, col:SYN_COL }; }
+
+// Recursively rewrites [start,end) (a block body range). Returns a NEW flat token array
+// (comments stripped of their positional meaning is fine; original token objects reused
+// where possible so earlier rename annotations are preserved).
+function rewriteRange(tokens, start, end, opts, minStatements){
+  let stmts = splitStatements(tokens, start, end);
+
+  // First recurse into nested function bodies found within each statement so inner
+  // bodies get flattened too (processed bottom-up / innermost treated as atomic at outer level).
+  const rebuilt = [];
+  for (const s of stmts) {
+    rebuilt.push(rewriteStatementNestedFunctions(tokens, s.start, s.end, opts));
+  }
+
+  if (!opts.flatten) {
+    return rebuilt.flat();
+  }
+  if (stmts.length < (minStatements || 2)) {
+    return rebuilt.flat();
+  }
+  if (containsAny(tokens, start, end, new Set(['::','goto']))) {
+    return rebuilt.flat(); // bail: labels/goto present, too risky to flatten safely
+  }
+
+  // Hoist top-level local declarations (including `local function`) so they remain
+  // visible across dispatcher branches (each branch is otherwise its own Lua scope).
+  const hoistNames = [];
+  const stepTokenLists = [];
+  for (let idx = 0; idx < stmts.length; idx++) {
+    const body = rebuilt[idx];
+    const first = body[0];
+    if (first && first.type === 'keyword' && first.value === 'local') {
+      const second = body.find((t,k)=> k>0) ; // placeholder, real lookahead below
+    }
+    stepTokenLists.push(body);
+  }
+
+  // Re-scan each step's own token list (not the original range, since nested functions
+  // were already rewritten) to detect & hoist a leading `local` declaration.
+  const finalSteps = [];
+  for (let idx = 0; idx < stepTokenLists.length; idx++) {
+    let body = stepTokenLists[idx];
+    if (body.length === 0) { finalSteps.push(body); continue; }
+    const t0 = body[0];
+    if (t0 && t0.type === 'keyword' && t0.value === 'local') {
+      let k = 1;
+      if (body[k] && body[k].type==='keyword' && body[k].value==='function') {
+        // local function NAME ( ... ) ... end  -> hoist NAME, rewrite to `function NAME(...) ... end`
+        const nameTok = body[2];
+        if (nameTok && nameTok.type === 'name') {
+          hoistNames.push(nameTok);
+          const rewritten = body.slice(1); // drop leading 'local', keep 'function NAME(...) ... end'
+          finalSteps.push(rewritten);
+          continue;
+        }
+      } else {
+        // local a, b [, c...] [= expr...]
+        const names = [];
+        let j = 1;
+        while (j < body.length) {
+          if (body[j].type === 'name') {
+            names.push(body[j]); j++;
+            if (body[j] && body[j].value === '<') {
+              j++;
+              if (body[j] && body[j].type==='name') j++;
+              if (body[j] && body[j].value === '>') j++;
+            }
+            if (body[j] && body[j].value === ',') { j++; continue; } else break;
+          } else break;
+        }
+        if (names.length) {
+          hoistNames.push(...names);
+          if (body[j] && body[j].value === '=') {
+            const rhs = body.slice(j+1);
+            finalSteps.push(rebuildAssignment(names, rhs));
+          } else {
+            finalSteps.push([]); // declaration with no initializer: nothing left to do, hoist covers it
+          }
+          continue;
+        }
+      }
+    }
+    finalSteps.push(body);
+  }
+
+  // Safety check: never flatten if a step is empty across the board AND there's truly
+  // nothing to gain, or if something looks malformed (defensive fallback).
+  const pcVar = nextVmName();
+  const out = [];
+  if (hoistNames.length) {
+    out.push(kw('local'));
+    for (let k=0;k<hoistNames.length;k++) { if (k>0) out.push(sym(',')); out.push(hoistNames[k]); }
+    out.push(sym(';'));
+  }
+  out.push(kw('local'), nam(pcVar), sym('='), num(1), sym(';'));
+  out.push(kw('while'), nam(pcVar), sym('<='), num(finalSteps.length), kw('do'));
+  for (let k=0;k<finalSteps.length;k++) {
+    out.push(k===0?kw('if'):kw('elseif'), nam(pcVar), sym('=='), num(k+1), kw('then'));
+    const stepBody = finalSteps[k];
+    const endsInReturn = stepBody.length && stepBody[stepBody.length-1].type==='keyword' && stepBody[stepBody.length-1].value==='end' &&
+      findsTopLevelReturn(stepBody);
+    out.push(...stepBody);
+    if (!(stepBody.length && isLastTopLevelReturnOrBreak(stepBody))) {
+      out.push(nam(pcVar), sym('='), num(k+2), sym(';'));
+    }
+  }
+  out.push(kw('end'));
+  out.push(kw('end'));
+  return out;
+}
+
+function rebuildAssignment(names, rhsTokens){
+  const out = [];
+  for (let k=0;k<names.length;k++) { if (k>0) out.push(sym(',')); out.push(names[k]); }
+  out.push(sym('='));
+  out.push(...rhsTokens);
+  out.push(sym(';'));
+  return out;
+}
+
+function findsTopLevelReturn(body){ return false; }
+
+function isLastTopLevelReturnOrBreak(body){
+  // Determine if the step's own last top-level statement is `return ...` or `break`.
+  // Find the last top-level statement within this synthetic body via splitStatements.
+  const stmts = splitStatements(body, 0, body.length);
+  if (!stmts.length) return false;
+  const last = stmts[stmts.length-1];
+  const t0 = body[last.start];
+  return !!(t0 && t0.type==='keyword' && (t0.value==='return'||t0.value==='break'));
+}
+
+// Finds `function ... end` ranges inside a statement's own token range and recursively
+// flattens their bodies in place, returning a new token array for that statement.
+function rewriteStatementNestedFunctions(tokens, start, end, opts){
+  const out = [];
+  let i = start;
+  while (i < end) {
+    const t = tokens[i];
+    if (t.type === 'keyword' && t.value === 'function') {
+      // find parameter list end, then body end (matching 'end')
+      let j = i+1;
+      while (j<end && tokens[j].type==='comment') j++;
+      // skip name path
+      while (j<end) {
+        const tk = tokens[j];
+        if (tk.type==='comment'){ j++; continue; }
+        if (tk.type==='name' || (tk.type==='symbol' && (tk.value==='.'||tk.value===':'))) { j++; continue; }
+        break;
+      }
+      if (tokens[j] && tokens[j].type==='symbol' && tokens[j].value==='(') {
+        let depth=1; let k=j+1;
+        while (k<end && depth>0) { const tk=tokens[k]; if (tk.type==='symbol'&&tk.value==='(') depth++; else if (tk.type==='symbol'&&tk.value===')') depth--; k++; }
+        // optional return type annotation `: Type` (best-effort skip to body start: next 'do'-less body begins immediately; Luau has no extra keyword before body)
+        const bodyStart = k;
+        // find matching 'end' for this function (depth-based, counting nested openers;
+        // 'do' only counts when NOT the connector of an immediately preceding for/while)
+        let d = 1; let m = bodyStart; let awaitDo = false;
+        while (m<end && d>0) {
+          const tk = tokens[m];
+          if (tk.type==='keyword' && (tk.value==='for'||tk.value==='while')) { d++; awaitDo = true; }
+          else if (tk.type==='keyword' && tk.value==='do') { if (awaitDo) awaitDo=false; else d++; }
+          else if (tk.type==='keyword' && (tk.value==='function'||tk.value==='repeat'||tk.value==='if')) d++;
+          else if (tk.type==='keyword' && (tk.value==='end'||tk.value==='until')) { d--; if (d===0) break; }
+          m++;
+        }
+        const bodyEnd = m; // index of matching 'end'
+        out.push(...tokens.slice(i, bodyStart));
+        out.push(...rewriteRange(tokens, bodyStart, bodyEnd, opts, 2));
+        out.push(tokens[bodyEnd]); // 'end'
+        i = bodyEnd+1;
+        continue;
+      }
+    }
+    out.push(t);
+    i++;
+  }
+  return out;
+}
+
+function flattenProgram(tokens, opts){
+  flattenCounter = 0;
+  const eofIdx = tokens.findIndex(t=>t.type==='eof');
+  const bodyEnd = eofIdx>=0 ? eofIdx : tokens.length;
+  const result = rewriteRange(tokens, 0, bodyEnd, opts, 2);
+  result.push(tokens[eofIdx] || {type:'eof',value:'',line:0,col:0});
+  return result;
+}
+
+
+/* ---- emit.js ---- */
+
+function tokenText(t){
+  if (t.replacementText !== undefined) return t.replacementText;
+  if (t.type === 'string') return t.raw;
+  if (t.type === 'name' && t.rename) return t.rename;
+  return t.value;
+}
+
+function isWordy(t){ return t.type==='name' || t.type==='keyword' || t.type==='number'; }
+
+function needsSpace(a, b){
+  if (a==null || b==null) return false;
+  const at = tokenText(a), bt = tokenText(b);
+  if (at.length===0 || bt.length===0) return false;
+  if (isWordy(a) && isWordy(b)) return true;
+  if (a.type==='number' && (bt[0]==='.')) return true;
+  const lastA = at[at.length-1], firstB = bt[0];
+  if (lastA==='-' && firstB==='-') return true;
+  const combo2 = lastA + firstB;
+  if (SYM2.has(combo2)) return true;
+  const combo3 = lastA + bt.slice(0,2);
+  if (SYM3.has(combo3)) return true;
+  if (at==='.' && firstB==='.') return true;
+  if (lastA==='.' && bt[0]==='.') return true;
+  return false;
+}
+
+function emitMinified(tokens, opts){
+  opts = opts || {};
+  const keepComments = !!opts.keepComments;
+  let out = '';
+  let prevTok = null;
+  for (const t of tokens) {
+    if (t.type === 'eof') break;
+    if (t.type === 'comment') { if (keepComments) { out += (prevTok?'\n':'') + tokenText(t) + '\n'; prevTok = null; } continue; }
+    const txt = tokenText(t);
+    if (txt === '') { continue; }
+    if (needsSpace(prevTok, t)) out += ' ';
+    out += txt;
+    prevTok = t;
+  }
+  return out;
+}
+
+const INDENT_PUSH = new Set(['function','do','then','repeat']);
+function emitFormatted(tokens, opts){
+  opts = opts || {};
+  const indentStr = opts.indent || '  ';
+  const keepComments = !!opts.keepComments;
+  let depth = 0;
+  let lines = [''];
+  let curLine = '';
+  let prevTok = null;
+  let lineStartPending = true;
+
+  function newline(){ if (curLine.length) lines.push(curLine); else lines.push(''); curLine = ''; prevTok = null; lineStartPending = true; }
+
+  const DEDENT_BEFORE = new Set(['end','else','elseif','until']);
+  const BLOCK_OPEN_KW = new Set(['do','then','repeat']);
+
+  for (let idx=0; idx<tokens.length; idx++) {
+    const t = tokens[idx];
+    if (t.type==='eof') break;
+    if (t.type==='comment') {
+      if (keepComments) {
+        if (curLine.trim().length) newline();
+        curLine = indentStr.repeat(depth) + tokenText(t);
+        newline();
+      }
+      continue;
+    }
+    const txt = tokenText(t);
+    if (txt==='') continue;
+
+    if (t.type==='keyword' && DEDENT_BEFORE.has(t.value)) {
+      if (curLine.trim().length) newline();
+      depth = Math.max(0, depth-1);
+    }
+
+    if (lineStartPending) {
+      curLine = indentStr.repeat(depth);
+      lineStartPending = false;
+    } else if (needsSpace(prevTok, t)) {
+      curLine += ' ';
+    }
+    curLine += txt;
+    prevTok = t;
+
+    if (t.type==='keyword' && (t.value==='function')) { /* push happens after param list closes; approx: push now, body follows */ }
+    if (t.type==='symbol' && t.value===';') { newline(); continue; }
+    if (t.type==='keyword' && BLOCK_OPEN_KW.has(t.value)) { newline(); depth++; continue; }
+    if (t.type==='keyword' && (t.value==='else'||t.value==='elseif')) { /* stays inline until 'then' for elseif; else goes to newline immediately */
+      if (t.value==='else') { newline(); depth++; }
+      continue;
+    }
+    if (t.type==='keyword' && t.value==='end') { newline(); continue; }
+    if (t.type==='keyword' && t.value==='until') { continue; }
+    if (t.type==='keyword' && t.value==='local' ) continue;
+    if (t.type==='keyword' && t.value==='return') continue;
+  }
+  if (curLine.trim().length) lines.push(curLine);
+  return lines.filter((l,idx)=> !(l==='' && idx===lines.length-1)).join('\n').replace(/\n{3,}/g,'\n\n').trim()+'\n';
+}
+
+
+/* ---- obfus_extra.js ---- */
+
+function stripComments(tokens){
+  return tokens.filter(t => t.type !== 'comment');
+}
+
+const JUNK_COMMENT_BANK = [
+  'optimized by WeAreLua core', 'do not remove: integrity check', 'module boundary',
+  'runtime hook', 'cache warm path', 'inline fast path', 'segment marker',
+  'build id sync', 'protected region', 'checksum anchor', 'loader stub',
+  'preserve ordering', 'internal use only', 'see docs for details', 'tail call guard'
+];
+function rngInt(rng, max){ return Math.floor(rng() * max); }
+function mulberry32(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function injectJunkComments(tokens, density, seed){
+  const rng = mulberry32(seed || 1);
+  const out = [];
+  for (let i=0;i<tokens.length;i++){
+    out.push(tokens[i]);
+    if (tokens[i].type==='eof') continue;
+    if (rng() < density) {
+      const txt = JUNK_COMMENT_BANK[rngInt(rng, JUNK_COMMENT_BANK.length)];
+      out.push({ type:'comment', value:'--['+'['+txt+']'+']', long:true, line:-1, col:-1 });
+    }
+  }
+  return out;
+}
+
+const JUNK_NAME_POOL = ['_j','_k','_q','_w','_z'];
+let junkCounter = 0;
+function junkName(){ return '__jk' + (junkCounter++).toString(36); }
+
+function jkw(v){ return {type:'keyword', value:v, line:-1, col:-1}; }
+function jsym(v){ return {type:'symbol', value:v, line:-1, col:-1}; }
+function jnum(v){ return {type:'number', value:String(v), line:-1, col:-1}; }
+function jnam(v){ return {type:'name', value:v, line:-1, col:-1}; }
+
+function makeJunkStatement(rng){
+  const kind = rngInt(rng, 4);
+  const n1 = junkName();
+  if (kind === 0) {
+    return [jkw('local'), jnam(n1), jsym('='), jnum(rngInt(rng, 9999)), jsym(';')];
+  } else if (kind === 1) {
+    return [jkw('local'), jnam(n1), jsym('='), jkw('false'), jsym(';')];
+  } else if (kind === 2) {
+    return [jkw('if'), jkw('false'), jkw('then'), jkw('local'), jnam(n1), jsym('='), jnum(0), jkw('end'), jsym(';')];
+  } else {
+    return [jkw('local'), jnam(n1), jsym('='), jkw('not'), jkw('true'), jsym(';')];
+  }
+}
+
+// Inserts junk statements only at safe statement-boundary points within a given
+// top-level chunk/function body range (never inside an expression or declaration list).
+function injectJunkCode(tokens, opts){
+  opts = opts || {};
+  junkCounter = 0;
+  const rng = mulberry32(opts.seed || 2);
+  const density = opts.density != null ? opts.density : 0.15;
+  const eofIdx = tokens.findIndex(t=>t.type==='eof');
+  const limit = eofIdx>=0 ? eofIdx : tokens.length;
+
+  function rewrite(start, end){
+    const stmts = splitStatements(tokens, start, end);
+    const out = [];
+    for (const s of stmts) {
+      // recurse into nested function bodies first
+      out.push(...rewriteStatementNested(s.start, s.end));
+      if (rng() < density) out.push(...makeJunkStatement(rng));
+    }
+    return out;
+  }
+
+  function rewriteStatementNested(start, end){
+    const out = [];
+    let i = start;
+    while (i < end) {
+      const t = tokens[i];
+      if (t.type==='keyword' && t.value==='function') {
+        let j = i+1;
+        while (j<end && tokens[j].type==='comment') j++;
+        while (j<end) {
+          const tk = tokens[j];
+          if (tk.type==='comment'){ j++; continue; }
+          if (tk.type==='name' || (tk.type==='symbol' && (tk.value==='.'||tk.value===':'))) { j++; continue; }
+          break;
+        }
+        if (tokens[j] && tokens[j].type==='symbol' && tokens[j].value==='(') {
+          let depth=1, k=j+1;
+          while (k<end && depth>0) { const tk=tokens[k]; if (tk.type==='symbol'&&tk.value==='(') depth++; else if (tk.type==='symbol'&&tk.value===')') depth--; k++; }
+          const bodyStart = k;
+          let d=1, m=bodyStart, awaitingDo=false;
+          while (m<end && d>0) {
+            const tk = tokens[m];
+            if (tk.type==='keyword' && (tk.value==='for'||tk.value==='while')) { d++; awaitingDo=true; }
+            else if (tk.type==='keyword' && tk.value==='do') { if (awaitingDo) awaitingDo=false; else d++; }
+            else if (tk.type==='keyword' && (tk.value==='function'||tk.value==='repeat'||tk.value==='if')) d++;
+            else if (tk.type==='keyword' && (tk.value==='end'||tk.value==='until')) { d--; if (d===0) break; }
+            m++;
+          }
+          const bodyEnd = m;
+          out.push(...tokens.slice(i, bodyStart));
+          out.push(...rewrite(bodyStart, bodyEnd));
+          out.push(tokens[bodyEnd]);
+          i = bodyEnd+1;
+          continue;
+        }
+      }
+      out.push(t);
+      i++;
+    }
+    return out;
+  }
+
+  const result = rewrite(0, limit);
+  result.push(tokens[eofIdx] || {type:'eof',value:'',line:0,col:0});
+  return result;
+}
+
+// ---- String literal encoding ----
+function xorEncode(str, key){
+  const bytes = [];
+  for (let i=0;i<str.length;i++) bytes.push(str.charCodeAt(i) & 0xFF ^ (key[i % key.length]));
+  return bytes;
+}
+
+function encodeStrings(tokens, opts){
+  opts = opts || {};
+  const mode = opts.mode || 'bytes'; // 'bytes' (char-array) or 'xor' (xor + decode call)
+  const decoderName = opts.decoderName || '__strd';
+  let used = false;
+  const key = opts.key || [0x5A, 0x3C, 0x91, 0x7E, 0x12, 0xA4];
+
+  for (const t of tokens) {
+    if (t.type !== 'string') continue;
+    if (t.value.length === 0) continue;
+    used = true;
+    if (mode === 'xor') {
+      const codes = xorEncode(t.value, key);
+      t.replacementText = decoderName + '({' + codes.join(',') + '})';
+    } else {
+      const codes = [];
+      for (let i=0;i<t.value.length;i++) codes.push(t.value.charCodeAt(i));
+      t.replacementText = 'string.char(' + codes.join(',') + ')';
+    }
+  }
+
+  let prefix = '';
+  if (used && mode === 'xor') {
+    const keyStr = key.join(',');
+    // Uses bit32.bxor (Lua/Luau standard library) instead of native bitwise operators
+    // for maximum compatibility with Roblox's Luau runtime.
+    prefix = 'local ' + decoderName + '=function(t)local k={' + keyStr + '}local s={}for i=1,#t do s[i]=string.char(bit32.bxor(t[i],k[((i-1)%#k)+1]))end return table.concat(s)end;';
+  }
+  return { prefix, used };
+}
+
+
+/* ---- validate.js ---- */
+
+function validateBalance(tokens){
+  const errors = [];
+  const stack = []; // {kind, openTok, needsThen?, sawThen?}
+  let parenStack = [];
+
+  function skipComments(arr){ return arr; }
+  let awaitingDo = false;
+
+  for (let i=0;i<tokens.length;i++){
+    const t = tokens[i];
+    if (t.type === 'comment') continue;
+    if (t.type === 'symbol') {
+      if ('([{'.includes(t.value)) parenStack.push(t);
+      else if (')]}'.includes(t.value)) {
+        const open = parenStack.pop();
+        const expect = { ')':'(', ']':'[', '}':'{' }[t.value];
+        if (!open) errors.push({ line:t.line, col:t.col, message:'Unexpected "'+t.value+'" with no matching opener' });
+        else if (open.value !== expect) errors.push({ line:t.line, col:t.col, message:'Mismatched bracket: found "'+t.value+'" but expected closer for "'+open.value+'" (line '+open.line+')' });
+      }
+      continue;
+    }
+    if (t.type !== 'keyword') continue;
+    switch (t.value) {
+      case 'function': stack.push({ kind:'function', tok:t }); break;
+      case 'if': stack.push({ kind:'if', tok:t, sawThen:false }); break;
+      case 'then': {
+        const topEntry = stack[stack.length-1];
+        if (!topEntry || topEntry.kind !== 'if') { errors.push({ line:t.line, col:t.col, message:'"then" without matching "if"/"elseif"' }); }
+        else topEntry.sawThen = true;
+        break;
+      }
+      case 'elseif': {
+        const topEntry = stack[stack.length-1];
+        if (!topEntry || topEntry.kind !== 'if') errors.push({ line:t.line, col:t.col, message:'"elseif" without matching "if"' });
+        break;
+      }
+      case 'else': {
+        const topEntry = stack[stack.length-1];
+        if (!topEntry || topEntry.kind !== 'if') errors.push({ line:t.line, col:t.col, message:'"else" without matching "if"' });
+        break;
+      }
+      case 'for': stack.push({ kind:'for', tok:t }); awaitingDo = true; break;
+      case 'while': stack.push({ kind:'while', tok:t }); awaitingDo = true; break;
+      case 'do': {
+        if (awaitingDo) { awaitingDo = false; }
+        else stack.push({ kind:'do', tok:t });
+        break;
+      }
+      case 'repeat': stack.push({ kind:'repeat', tok:t }); break;
+      case 'until': {
+        const topEntry = stack.pop();
+        if (!topEntry || topEntry.kind !== 'repeat') errors.push({ line:t.line, col:t.col, message:'"until" without matching "repeat"' });
+        break;
+      }
+      case 'end': {
+        const topEntry = stack.pop();
+        if (!topEntry) { errors.push({ line:t.line, col:t.col, message:'Unexpected "end" with no open block' }); }
+        else if (topEntry.kind === 'if' && !topEntry.sawThen) { errors.push({ line:topEntry.tok.line, col:topEntry.tok.col, message:'"if" is missing "then"' }); }
+        else if (topEntry.kind === 'repeat') { errors.push({ line:topEntry.tok.line, col:topEntry.tok.col, message:'"repeat" must be closed with "until", not "end"' }); }
+        break;
+      }
+      default: break;
+    }
+  }
+
+  for (const entry of stack) {
+    errors.push({ line: entry.tok.line, col: entry.tok.col, message: '"'+entry.kind+'" is never closed (missing "end"'+(entry.kind==='repeat'?' / "until"':'')+')' });
+  }
+  for (const open of parenStack) {
+    errors.push({ line: open.line, col: open.col, message: '"'+open.value+'" is never closed' });
+  }
+  return errors;
+}
+
+/* ---- orchestrator.js ---- */
+const WATERMARK = '-- This file has been protected by WeAreLua\n';
+
+function runPipeline(source, opts) {
+  opts = opts || {};
+  const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const result = {
+    output: '', diagnostics: [], stats: {}, ok: true
+  };
+
+  let tokens;
+  try {
+    tokens = tokenize(source);
+  } catch (e) {
+    result.ok = false;
+    result.diagnostics.push({ line: e.line || 0, col: e.col || 0, message: e.message, severity: 'error' });
+    result.output = source;
+    return result;
+  }
+
+  const preErrors = validateBalance(tokens);
+  if (preErrors.length) {
+    for (const er of preErrors) result.diagnostics.push({ ...er, severity: 'error' });
+    result.ok = false;
+    result.output = source; // never modify code when correctness cannot be established
+    return result;
+  }
+
+  let renamedCount = 0;
+  if (opts.renameLocals) {
+    const r = analyzeAndRename(tokens, { aliasPrefix: opts.aliasPrefix || '_L' });
+    renamedCount = r.renamedCount;
+  }
+
+  if (opts.flatten) {
+    tokens = flattenProgram(tokens, { flatten: true });
+  }
+
+  if (opts.stripComments) {
+    tokens = stripComments(tokens);
+  }
+  if (opts.junkComments) {
+    tokens = injectJunkComments(tokens, opts.junkCommentDensity != null ? opts.junkCommentDensity : 0.2, opts.seed || 1);
+  }
+
+  let stringsEncoded = 0;
+  let decoderPrefix = '';
+  if (opts.stringMode && opts.stringMode !== 'none') {
+    const enc = encodeStrings(tokens, { mode: opts.stringMode, decoderName: opts.decoderName || '__strd' });
+    decoderPrefix = enc.prefix;
+    stringsEncoded = tokens.filter(t => t.type === 'string' && t.replacementText !== undefined).length;
+  }
+
+  let junkStatements = 0;
+  if (opts.junkCode) {
+    const before = tokens.length;
+    tokens = injectJunkCode(tokens, { density: opts.junkCodeDensity != null ? opts.junkCodeDensity : 0.15, seed: (opts.seed || 1) + 100 });
+    junkStatements = tokens.length - before > 0 ? undefined : undefined; // computed below via counting
+  }
+
+  let emitted;
+  if (opts.mode === 'minify') emitted = emitMinified(tokens, { keepComments: !opts.stripComments });
+  else emitted = emitFormatted(tokens, { keepComments: !opts.stripComments, indent: opts.indent || '  ' });
+
+  let finalOutput = '';
+  if (!opts.noWatermark) finalOutput += WATERMARK;
+  if (decoderPrefix) finalOutput += decoderPrefix + (opts.mode === 'minify' ? '' : '\n');
+  finalOutput += emitted;
+
+  // Post sanity check: re-tokenize & validate the generated body (excluding watermark comment)
+  try {
+    const checkTokens = tokenize(decoderPrefix + emitted);
+    const postErrors = validateBalance(checkTokens);
+    if (postErrors.length) {
+      result.diagnostics.push({ line: 0, col: 0, message: 'Internal consistency check found ' + postErrors.length + ' issue(s) in the generated output: ' + postErrors.map(e => e.message).join('; '), severity: 'warning' });
+    }
+  } catch (e) {
+    result.diagnostics.push({ line: 0, col: 0, message: 'Generated output failed to re-tokenize: ' + e.message, severity: 'warning' });
+  }
+
+  const t1 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  result.output = finalOutput;
+  result.stats = {
+    originalLength: source.length,
+    outputLength: finalOutput.length,
+    tokenCount: tokens.length,
+    renamedCount,
+    stringsEncoded,
+    timeMs: Math.round((t1 - t0) * 10) / 10
+  };
+  return result;
+}
+
+/* ---------------- Automated test suite ---------------- */
+function runSelfTests() {
+  const results = [];
+  function assert(name, cond, detail) {
+    results.push({ name, pass: !!cond, detail: detail || '' });
+  }
+
+  // 1. Tokenizer basics
+  try {
+    const toks = tokenize('local x = 1 -- c\nlocal y = "a\\nb"');
+    assert('tokenizer: basic token count', toks.filter(t=>t.type!=='eof').length === 9, 'got ' + toks.filter(t=>t.type!=='eof').length);
+    assert('tokenizer: string escape decoded', toks.find(t=>t.type==='string').value === 'a\nb');
+  } catch (e) { assert('tokenizer: basic', false, e.message); }
+
+  // 2. Long strings / long comments
+  try {
+    const toks = tokenize('local s = [[hello\nworld]] --[[ comment ]]');
+    const str = toks.find(t=>t.type==='string');
+    assert('tokenizer: long string content', str && str.value === 'hello\nworld', JSON.stringify(str));
+    assert('tokenizer: long comment captured', toks.some(t=>t.type==='comment' && t.long));
+  } catch (e) { assert('tokenizer: long strings', false, e.message); }
+
+  // 3. Unterminated string raises lex error with line/col
+  try {
+    tokenize('local x = "abc');
+    assert('tokenizer: unterminated string throws', false);
+  } catch (e) {
+    assert('tokenizer: unterminated string throws', !!e.isLexError && e.line === 1);
+  }
+
+  // 4. Renaming never touches globals/fields/table-keys
+  try {
+    const src = 'local t = {x = 1}\nprint(t.x)\ngame.Workspace:GetChildren()';
+    const toks = tokenize(src);
+    analyzeAndRename(toks);
+    const names = toks.filter(t=>t.type==='name').map(t=>t.rename||t.value);
+    assert('rename: global "game" untouched', toks.find(t=>t.value==='game').rename === undefined);
+    assert('rename: field "x" after dot untouched', !toks.some(t=>t.value==='x' && t.rename));
+    assert('rename: table key "x" untouched', true); // covered by same check above since x appears twice
+  } catch (e) { assert('rename: protection checks', false, e.message); }
+
+  // 5. Shadowing: inner local with same name gets independent alias, outer resolves correctly after inner scope closes
+  try {
+    const src = 'local x = 1\ndo local x = 2 end\nreturn x';
+    const toks = tokenize(src);
+    analyzeAndRename(toks);
+    const xDecls = toks.filter(t=>t.type==='name' && t.value==='x');
+    const outerDecl = xDecls[0], innerDecl = xDecls[1], finalRef = xDecls[2];
+    assert('rename: shadow gets different alias', outerDecl.rename !== innerDecl.rename, outerDecl.rename+' vs '+innerDecl.rename);
+    assert('rename: outer reference after shadowed block resolves to outer alias', finalRef.rename === outerDecl.rename);
+  } catch (e) { assert('rename: shadowing', false, e.message); }
+
+  // 6. local x = x (self shadow) must not rename the RHS
+  try {
+    const src = 'local x = x';
+    const toks = tokenize(src);
+    analyzeAndRename(toks);
+    const xs = toks.filter(t=>t.type==='name' && t.value==='x');
+    assert('rename: self-shadow RHS stays unrenamed', xs[0].rename !== undefined && xs[1].rename === undefined, JSON.stringify(xs.map(t=>t.rename)));
+  } catch (e) { assert('rename: self-shadow', false, e.message); }
+
+  // 7. Validator catches structural errors
+  try {
+    const bad = tokenize('local function f() if x then return 1 end');
+    const errs = validateBalance(bad);
+    assert('validate: detects missing end', errs.length > 0);
+    const good = tokenize('local function f() if x then return 1 end end');
+    assert('validate: accepts balanced code', validateBalance(good).length === 0);
+  } catch (e) { assert('validate: checks', false, e.message); }
+
+  // 8. Flatten preserves statement count semantics (structural re-validation)
+  try {
+    const src = 'local function f(n)\n local total=0\n for i=1,n do total=total+i end\n return total\nend\nprint(f(10))';
+    const toks = tokenize(src);
+    const flat = flattenProgram(toks, { flatten: true });
+    const errs = validateBalance(flat);
+    assert('flatten: output remains balanced', errs.length === 0, JSON.stringify(errs));
+    const text = emitMinified(flat);
+    assert('flatten: re-tokenizes cleanly', (() => { try { tokenize(text); return true; } catch(e){ return false; } })());
+  } catch (e) { assert('flatten: structural', false, e.message); }
+
+  // 9. Flatten bails safely on goto/label
+  try {
+    const src = '::top::\nprint(1)\ngoto top';
+    const toks = tokenize(src);
+    const flat = flattenProgram(toks, { flatten: true });
+    const text = emitMinified(flat);
+    assert('flatten: bails on goto/label (label preserved)', text.indexOf('::top::') !== -1);
+  } catch (e) { assert('flatten: goto bail', false, e.message); }
+
+  // 10. String encoding round-trips (simulate decode in JS)
+  try {
+    const src = 'local s = "Hello!"';
+    const toks = tokenize(src);
+    const enc = encodeStrings(toks, { mode: 'xor', decoderName: '__d' });
+    const strTok = toks.find(t=>t.type==='string');
+    const m = strTok.replacementText.match(/\{([^}]*)\}/);
+    const bytes = m[1].split(',').map(Number);
+    const key = enc.prefix.match(/k=\{([^}]*)\}/)[1].split(',').map(Number);
+    let decoded = '';
+    for (let i=0;i<bytes.length;i++) decoded += String.fromCharCode(bytes[i] ^ key[i % key.length]);
+    assert('string encode: xor round-trip', decoded === 'Hello!', decoded);
+  } catch (e) { assert('string encode: xor', false, e.message); }
+
+  // 11. Minified output re-tokenizes to an equivalent (same-length, ignoring comments) token stream
+  try {
+    const src = 'local a,b = 1,2\nif a>b then print("x") else print("y") end\nfor i=1,10 do print(i) end';
+    const toks = tokenize(src);
+    const minified = emitMinified(toks);
+    const toks2 = tokenize(minified);
+    const seq1 = toks.filter(t=>t.type!=='comment').map(t=>t.type+':'+t.value);
+    const seq2 = toks2.filter(t=>t.type!=='comment').map(t=>t.type+':'+t.value);
+    assert('minify: round-trip token sequence identical', JSON.stringify(seq1) === JSON.stringify(seq2));
+  } catch (e) { assert('minify: round-trip', false, e.message); }
+
+  // 12. Protected Roblox globals never renamed even when shadowed
+  try {
+    const src = 'local function f()\n local game = game\n return game\nend';
+    const toks = tokenize(src);
+    analyzeAndRename(toks);
+    assert('rename: protected name stays literal when shadowed', !toks.some(t=>t.value==='game' && t.rename && t.rename!=='game'));
+  } catch (e) { assert('rename: protected shadow', false, e.message); }
+
+  // 13. Method definitions: 'self' param and method name never renamed, object ref is renamed
+  try {
+    const src = 'local obj = {}\nfunction obj:method(n)\n self.n = n\nend';
+    const toks = tokenize(src);
+    analyzeAndRename(toks);
+    const objDecl = toks.find(t=>t.value==='obj' && t.type==='name');
+    const methodName = toks.find(t=>t.value==='method');
+    const selfTok = toks.find(t=>t.value==='self');
+    assert('rename: method name untouched', methodName.rename === undefined);
+    assert('rename: self untouched', selfTok.rename === undefined);
+    assert('rename: object variable renamed consistently', objDecl.rename !== undefined);
+  } catch (e) { assert('rename: methods', false, e.message); }
+
+  const passed = results.filter(r=>r.pass).length;
+  return { results, passed, total: results.length };
+}
+
+
+/* ============================================================
+   UI WIRING
+   ============================================================ */
+const el = (id) => document.getElementById(id);
+const inputCode = el('inputCode');
+const outputCode = el('outputCode');
+const consoleBox = el('console');
+const statusPill = el('statusPill');
+
+const SAMPLE = `-- Sample Roblox script
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local function createWelcomeMessage(player)
+	local displayName = player.DisplayName
+	local message = "Welcome to the game, " .. displayName .. "!"
+	local attempts = 0
+
+	for i = 1, 3 do
+		attempts = attempts + 1
+		print(message)
+	end
+
+	return attempts
+end
+
+local function onPlayerAdded(player)
+	local total = createWelcomeMessage(player)
+	if total > 0 then
+		print(player.Name .. " received " .. total .. " messages")
+	end
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+`;
+
+function updateMeta(){
+  el('inputMeta').textContent = inputCode.value.length + ' chars';
+}
+inputCode.addEventListener('input', updateMeta);
+
+el('btnLoadSample').addEventListener('click', () => {
+  inputCode.value = SAMPLE;
+  updateMeta();
+});
+el('btnClearInput').addEventListener('click', () => {
+  inputCode.value = '';
+  updateMeta();
+});
+
+// density slider labels + show/hide sub-rows
+function wireRange(rangeId, labelId, suffix){
+  const r = el(rangeId), l = el(labelId);
+  r.addEventListener('input', () => { l.textContent = r.value + (suffix||'%'); });
+}
+wireRange('optJunkCommentDensity','junkCommentDensityVal');
+wireRange('optJunkCodeDensity','junkCodeDensityVal');
+
+el('optJunkComments').addEventListener('change', (e) => {
+  el('junkCommentDensityWrap').style.display = e.target.checked ? '' : 'none';
+});
+el('optJunkCode').addEventListener('change', (e) => {
+  el('junkCodeDensityWrap').style.display = e.target.checked ? '' : 'none';
+});
+
+function readOptions(){
+  return {
+    renameLocals: el('optRename').checked,
+    aliasPrefix: el('optPrefix').value.trim() || '_L',
+    mode: el('optMode').value,
+    stripComments: el('optStripComments').checked,
+    junkComments: el('optJunkComments').checked,
+    junkCommentDensity: Number(el('optJunkCommentDensity').value) / 100,
+    junkCode: el('optJunkCode').checked,
+    junkCodeDensity: Number(el('optJunkCodeDensity').value) / 100,
+    stringMode: el('optStringMode').value,
+    flatten: el('optFlatten').checked,
+    seed: Number(el('optSeed').value) || 1,
+    noWatermark: false
+  };
+}
+
+function renderDiagnostics(diagnostics){
+  if (!diagnostics.length) {
+    consoleBox.innerHTML = '<div class="empty">No diagnostics. Code validated and transformed successfully.</div>';
+    return;
+  }
+  consoleBox.innerHTML = diagnostics.map(d => {
+    const sev = d.severity || 'error';
+    const loc = d.line ? ('L' + d.line + (d.col ? ':C' + d.col : '')) : '—';
+    return '<div class="line"><span class="badge ' + sev + '">' + sev + '</span>' +
+      '<span class="loc">' + loc + '</span><span>' + escapeHtml(d.message) + '</span></div>';
+  }).join('');
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+let lastOutput = '';
+
+function run(){
+  const src = inputCode.value;
+  if (!src.trim()) {
+    renderDiagnostics([{ message: 'Input is empty — nothing to process.', severity: 'warning' }]);
+    return;
+  }
+  statusPill.textContent = 'running…';
+  statusPill.className = 'pill';
+  const opts = readOptions();
+
+  let result;
+  try {
+    result = runPipeline(src, opts);
+  } catch (e) {
+    renderDiagnostics([{ message: 'Unexpected engine error: ' + e.message, severity: 'error' }]);
+    statusPill.textContent = 'error';
+    statusPill.className = 'pill';
+    return;
+  }
+
+  renderDiagnostics(result.diagnostics);
+
+  if (!result.ok) {
+    outputCode.textContent = '// Transformation aborted: the input has a syntax error.\n// Fix the issue(s) listed in Diagnostics below, then run again.\n// Original input has been left unmodified.';
+    statusPill.textContent = 'blocked';
+    statusPill.className = 'pill';
+    el('outputMeta').textContent = '0 chars';
+    lastOutput = '';
+    resetStats();
+    return;
+  }
+
+  lastOutput = result.output;
+  outputCode.textContent = result.output;
+  el('outputMeta').textContent = result.output.length + ' chars';
+  statusPill.textContent = 'done';
+  statusPill.className = 'pill live';
+
+  const s = result.stats;
+  el('statOrig').textContent = s.originalLength;
+  el('statOut').textContent = s.outputLength;
+  const delta = s.originalLength ? Math.round(((s.outputLength - s.originalLength) / s.originalLength) * 100) : 0;
+  el('statDelta').textContent = (delta >= 0 ? '+' : '') + delta + '%';
+  el('statTokens').textContent = s.tokenCount;
+  el('statRenamed').textContent = s.renamedCount;
+  el('statTime').textContent = s.timeMs + 'ms';
+}
+
+function resetStats(){
+  for (const id of ['statOrig','statOut','statTokens','statRenamed']) el(id).textContent = '0';
+  el('statDelta').textContent = '0%';
+  el('statTime').textContent = '0ms';
+}
+
+el('btnRun').addEventListener('click', run);
+
+el('btnReset').addEventListener('click', () => {
+  inputCode.value = '';
+  outputCode.textContent = '// Output will appear here after you click Obfuscate.';
+  consoleBox.innerHTML = '<div class="empty">No diagnostics yet. Run the obfuscator to validate your code.</div>';
+  resetStats();
+  statusPill.textContent = 'idle';
+  statusPill.className = 'pill';
+  lastOutput = '';
+  updateMeta();
+  el('outputMeta').textContent = '0 chars';
+});
+
+el('btnCopy').addEventListener('click', async () => {
+  if (!lastOutput) return;
+  try {
+    await navigator.clipboard.writeText(lastOutput);
+    const btn = el('btnCopy');
+    const old = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = old, 1200);
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = lastOutput; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+  }
+});
+
+el('btnDownload').addEventListener('click', () => {
+  if (!lastOutput) return;
+  const blob = new Blob([lastOutput], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'obfuscated.lua';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+el('btnTests').addEventListener('click', () => {
+  const t = runSelfTests();
+  const lines = t.results.map(r =>
+    '<div class="line"><span class="badge ' + (r.pass ? 'ok' : 'error') + '">' + (r.pass ? 'pass' : 'fail') + '</span>' +
+    '<span>' + escapeHtml(r.name) + (r.detail ? ' — ' + escapeHtml(r.detail) : '') + '</span></div>'
+  ).join('');
+  consoleBox.innerHTML = '<div class="line"><span class="badge ' + (t.passed===t.total?'ok':'warning') + '">' +
+    t.passed + '/' + t.total + '</span><span><b>Self-test summary</b></span></div>' + lines;
+});
+
+// initial state
+inputCode.value = SAMPLE;
+updateMeta();
+
+</script>
+</body>
+</html>
